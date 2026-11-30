@@ -11,6 +11,7 @@ use App\Models\PostTag;
 use App\Models\Tag;
 use App\Models\UserTag;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 
 class PostController extends Controller
 {
@@ -108,9 +109,9 @@ class PostController extends Controller
     /**
      * Display the specified resource.
      */
-    public function show(string $id)
+    public function show(Post $post)
     {
-        $post = Post::find($id);
+        Gate::authorize('view', $post);
         
         return view('posts.show', compact('post'));
     }
