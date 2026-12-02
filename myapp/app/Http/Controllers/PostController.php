@@ -8,7 +8,6 @@ use App\Models\AlbumPost;
 use App\Models\Post;
 use App\Models\PostTag;
 use App\Models\Tag;
-use App\Models\UserTag;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 
@@ -19,23 +18,7 @@ class PostController extends Controller
      */
     public function index()
     {
-        $friendIds = auth()->user()->friendIds();
-
-        $myTagIds = UserTag::where('friend_id', auth()->id())
-            ->pluck('tag_id');
-
-        $posts = Post::where('user_id', auth()->id())
-            ->orWhere(function ($query) use ($friendIds) {
-                $query->whereIn('user_id', $friendIds)
-                    ->where('visibility', 'all');
-            })
-            ->orWhere(function ($query) use ($friendIds, $myTagIds) {
-                $query->whereIn('user_id', $friendIds)
-                    ->where('visibility', 'tags')
-                    ->whereIn('id',
-                        PostTag::whereIn('tag_id', $myTagIds)->pluck('post_id')
-                    );
-            })
+        $posts = Post::visibleTo(auth()->user())
             ->orderBy('created_at', 'desc')
             ->get();
 

@@ -2,11 +2,8 @@
 
 namespace App\Policies;
 
-use App\Models\Friendship;
 use App\Models\Post;
-use App\Models\PostTag;
 use App\Models\User;
-use App\Models\UserTag;
 
 class PostPolicy
 {
@@ -28,39 +25,7 @@ class PostPolicy
             return true;
         }
 
-        $isFriend = Friendship::where('status', 'accepted')
-            ->where(function ($query) use ($user, $post) {
-                $query->where(function ($q) use ($user, $post) {
-                    $q->where('requester_id', $user->id)
-                        ->where('receiver_id', $post->user_id);
-                })->orWhere(function ($q) use ($user, $post) {
-                    $q->where('requester_id', $post->user_id)
-                        ->where('receiver_id', $user->id);
-                });
-            })
-            ->exists();
-        // 友達の投稿で、公開範囲がall ならみていい
-        if ($post->visibility === 'all' && $isFriend) {
-            return true;
-        }
-
-        // タグ限定の投稿で、自分にそのタグがついていればみていい
-        if ($post->visibility === 'tags' && $isFriend) {
-            // この投稿についているタグのIDを集める
-            $postTagIds = PostTag::where('post_id', $post->id)->pluck('tag_id');
-
-            // 投稿者が自分に、そのどれかのタグをつけているか
-            $hasTag = UserTag::where('user_id', $post->user_id)
-                ->where('friend_id', $user->id)
-                ->whereIn('tag_id', $postTagIds)
-                ->exists();
-
-            if ($hasTag) {
-                return true;
-            }
-        }
-
-        return false;
+        return Post::visibleTo($user)->whereKey($post->id)->exists();
     }
 
     /**
