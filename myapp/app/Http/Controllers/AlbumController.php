@@ -16,7 +16,7 @@ class AlbumController extends Controller
         $myAlbums = Album::where('user_id', auth()->id())->get();
 
         $friendAlbumIds = AlbumMember::where('user_id', auth()->id())
-                                     ->pluck('album_id');
+            ->pluck('album_id');
 
         $friendAlbums = Album::whereIn('id', $friendAlbumIds)->get();
 
@@ -25,24 +25,26 @@ class AlbumController extends Controller
 
     public function create()
     {
-        $friends = Friendship::where(function($query) {
+        $friends = Friendship::where(function ($query) {
             $query->where('requester_id', auth()->id())
-                  ->orWhere('receiver_id', auth()->id());
+                ->orWhere('receiver_id', auth()->id());
         })
-        ->where('status', 'accepted')
-        ->get();
+            ->where('status', 'accepted')
+            ->get();
+
         return view('albums.create', compact('friends'));
     }
 
-    public function store(Request $request) {
+    public function store(Request $request)
+    {
         $album = Album::create([
             'user_id' => auth()->id(),
             'name' => $request->name,
             'is_shared' => $request->is_shared,
         ]);
 
-        if($request->is_shared && $request->friend_id) {
-               foreach ($request->friend_id as $friendId) {
+        if ($request->is_shared && $request->friend_id) {
+            foreach ($request->friend_id as $friendId) {
                 AlbumMember::create([
                     'album_id' => $album->id,
                     'user_id' => $friendId,

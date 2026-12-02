@@ -5,12 +5,11 @@ namespace App\Http\Controllers;
 use App\Models\Album;
 use App\Models\AlbumMember;
 use App\Models\AlbumPost;
-use App\Models\Friendship;
 use App\Models\Post;
 use App\Models\PostTag;
 use App\Models\Tag;
-use App\Models\UserTag;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 
 class PostController extends Controller
 {
@@ -19,37 +18,10 @@ class PostController extends Controller
      */
     public function index()
     {
-        $friendships = Friendship::where(function($query) {
-            $query->where('requester_id', auth()->id())
-                  ->orWhere('receiver_id', auth()->id());
-        })
-        ->where('status', 'accepted')
-        ->get();
+        $posts = Post::visibleTo(auth()->user())
+            ->orderBy('created_at', 'desc')
+            ->get();
 
-        $friendIds = $friendships->map(function($friendship) {
-            return $friendship->requester_id == auth()->id() 
-                ? $friendship->receiver_id 
-                : $friendship->requester_id;
-        });
-
-        $myTagIds = UserTag::where('friend_id', auth()->id())
-                           ->pluck('tag_id');
-
-        $posts = Post::where('user_id', auth()->id())
-                     ->orWhere(function($query) use ($friendIds) {
-                        $query->whereIn('user_id', $friendIds)
-                              ->where('visibility', 'all');
-                     })
-                     ->orWhere(function($query) use ($friendIds, $myTagIds) {
-                        $query->whereIn('user_id', $friendIds)
-                              ->where('visibility', 'tags')
-                              ->whereIn('id',
-                                PostTag::whereIn('tag_id', $myTagIds)->pluck('post_id')
-                                );
-                     })
-                     ->orderBy('created_at', 'desc')
-                     ->get();
-    
         return view('posts.index', compact('posts'));
     }
 
@@ -60,11 +32,12 @@ class PostController extends Controller
     {
         $albums = Album::where('user_id', auth()->id())->get();
         $friendAlbumIds = AlbumMember::where('user_id', auth()->id())
-                                     ->pluck('album_id');
+            ->pluck('album_id');
         $friendAlbums = Album::whereIn('id', $friendAlbumIds)->get();
         $allAlbums = $albums->merge($friendAlbums);
 
         $tags = Tag::where('user_id', auth()->id())->get();
+
         return view('posts.create', compact('allAlbums', 'tags'));
     }
 
@@ -86,15 +59,15 @@ class PostController extends Controller
             'visibility' => $request->visibility,
         ]);
 
-        if($request->album_id) {
+        if ($request->album_id) {
             AlbumPost::create([
                 'album_id' => $request->album_id,
                 'post_id' => $post->id,
             ]);
         }
 
-        if($request->tag_id) {
-            foreach($request->tag_id as $tagId) {
+        if ($request->tag_id) {
+            foreach ($request->tag_id as $tagId) {
                 PostTag::create([
                     'post_id' => $post->id,
                     'tag_id' => $tagId,
@@ -108,10 +81,10 @@ class PostController extends Controller
     /**
      * Display the specified resource.
      */
-    public function show(string $id)
+    public function show(Post $post)
     {
-        $post = Post::find($id);
-        
+        Gate::authorize('view', $post);
+
         return view('posts.show', compact('post'));
     }
 
