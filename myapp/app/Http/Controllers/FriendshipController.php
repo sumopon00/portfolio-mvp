@@ -2,45 +2,45 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
-use App\Models\Tag;
 use App\Models\Friendship;
+use App\Models\Tag;
 use App\Models\User;
+use Illuminate\Http\Request;
 
 class FriendshipController extends Controller
 {
-    public function index(Request $request) 
+    public function index(Request $request)
     {
         $pendingRequests = Friendship::where('receiver_id', auth()->id())
-                                     ->where('status', 'pending')
-                                     ->get();
-        $friends = Friendship::where(function($query) {
+            ->where('status', 'pending')
+            ->get();
+        $friends = Friendship::where(function ($query) {
             $query->where('requester_id', auth()->id())
-                  ->orWhere('receiver_id', auth()->id());
+                ->orWhere('receiver_id', auth()->id());
         })
-        ->where('status', 'accepted')
-        ->get();
+            ->where('status', 'accepted')
+            ->get();
         $tags = Tag::where('user_id', auth()->id())->get();
 
         $users = [];
         $searchQuery = $request->name;
-        if($searchQuery) {
-            $users = User::where('name', 'like', '%' . $searchQuery . '%')
-                         ->where('id', '!=', auth()->id())
-                         ->get();
+        if ($searchQuery) {
+            $users = User::where('name', 'like', '%'.$searchQuery.'%')
+                ->where('id', '!=', auth()->id())
+                ->get();
 
         }
 
         return view('friends.index', compact('pendingRequests', 'friends', 'tags', 'users', 'searchQuery'));
     }
 
-    public function store(User $user) 
+    public function store(User $user)
     {
         $exists = Friendship::where('requester_id', auth()->id())
-                            ->where('receiver_id', $user->id)
-                            ->exists();
+            ->where('receiver_id', $user->id)
+            ->exists();
 
-        if($exists) {
+        if ($exists) {
             return redirect()->route('friends.index');
         }
 

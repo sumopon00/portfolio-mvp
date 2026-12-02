@@ -74,15 +74,15 @@ class ProfileController extends Controller
 
         $user = auth()->user();
         $myPosts = Post::where('user_id', auth()->id())
-                       ->whereYear('created_at', $year)
-                       ->whereMonth('created_at', $month)
-                       ->get();
-        $postsByDay = $myPosts->groupBy(function($post) {
+            ->whereYear('created_at', $year)
+            ->whereMonth('created_at', $month)
+            ->get();
+        $postsByDay = $myPosts->groupBy(function ($post) {
             return $post->created_at->day;
         });
         $myAlbums = Album::where('user_id', auth()->id())->get();
         $friendAlbumIds = AlbumMember::where('user_id', auth()->id())
-                             ->pluck('album_id');
+            ->pluck('album_id');
         $sharedAlbums = Album::whereIn('id', $friendAlbumIds)->get();
 
         return view('profile.mypage', compact('now', 'showMonth', 'daysInMonth', 'firstDayOfWeek', 'user', 'myPosts', 'postsByDay', 'myAlbums', 'sharedAlbums'));
