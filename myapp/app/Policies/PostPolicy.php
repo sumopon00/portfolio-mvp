@@ -2,9 +2,9 @@
 
 namespace App\Policies;
 
+use App\Models\Friendship;
 use App\Models\Post;
 use App\Models\User;
-use Illuminate\Auth\Access\Response;
 
 class PostPolicy
 {
@@ -21,7 +21,28 @@ class PostPolicy
      */
     public function view(User $user, Post $post): bool
     {
-        return $post->user_id === $user->id;
+        // 自分の投稿ならみていい
+        if ($post->user_id === $user->id) {
+            return true;
+        }
+
+        $isFriend = Friendship::where('status', 'accepted')
+            ->where(function ($query) use ($user, $post) {
+                $query->where(function ($q) use ($user, $post) {
+                    $q->where('requester_id', $user->id)
+                        ->where('receiver_id', $post->user_id);
+                })->orWhere(function ($q) use ($user, $post) {
+                    $q->where('requester_id', $post->user_id)
+                        ->where('receiver_id', $user->id);
+                });
+            })
+            ->exists();
+        // 友達の投稿で、公開範囲がall ならみていい
+        if ($post->visibility === 'all' && $isFriend) {
+            return true;
+        }
+
+        return false;
     }
 
     /**
