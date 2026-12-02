@@ -13,4 +13,9 @@ class Tag extends Model
         'user_id',
         'name',
     ];
+
+    public function userTags()
+    {
+        return $this->hasMany(UserTag::class, 'tag_id');
+    }
 }

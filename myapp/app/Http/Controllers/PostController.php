@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Models\Album;
 use App\Models\AlbumMember;
 use App\Models\AlbumPost;
-use App\Models\Friendship;
 use App\Models\Post;
 use App\Models\PostTag;
 use App\Models\Tag;
@@ -20,18 +19,7 @@ class PostController extends Controller
      */
     public function index()
     {
-        $friendships = Friendship::where(function ($query) {
-            $query->where('requester_id', auth()->id())
-                ->orWhere('receiver_id', auth()->id());
-        })
-            ->where('status', 'accepted')
-            ->get();
-
-        $friendIds = $friendships->map(function ($friendship) {
-            return $friendship->requester_id == auth()->id()
-                ? $friendship->receiver_id
-                : $friendship->requester_id;
-        });
+        $friendIds = auth()->user()->friendIds();
 
         $myTagIds = UserTag::where('friend_id', auth()->id())
             ->pluck('tag_id');

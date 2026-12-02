@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
 /**
@@ -52,5 +53,26 @@ class User extends Authenticatable
         return Str::length($initials) > 1
             ? Str::substr($initials, 0, 1).Str::substr($initials, -1)
             : $initials;
+    }
+
+    /**
+     * 承認済みの友達のID一覧を返す
+     */
+    public function friendIds(): Collection
+    {
+        $friendships = Friendship::where(function ($query) {
+            $query->where('requester_id', $this->id)
+                ->orWhere('receiver_id', $this->id);
+        })
+            ->where('status', 'accepted')
+            ->get();
+
+        $friendIds = $friendships->map(function ($friendship) {
+            return $friendship->requester_id == $this->id
+                ? $friendship->receiver_id
+                : $friendship->requester_id;
+        });
+
+        return $friendIds;
     }
 }
