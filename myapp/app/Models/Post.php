@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
@@ -24,5 +25,29 @@ class Post extends Model
     public function tags()
     {
         return $this->belongsToMany(Tag::class, 'post_tags', 'post_id', 'tag_id');
+    }
+
+    /**
+     * 指定したユーザーが閲覧できる投稿だけに絞り込む
+     */
+    public function scopeVisibleTo(EloquentBuilder $query, User $user): void
+    {
+        $friendIds = $user->friendIds();
+
+        $query->where(function ($query) use ($user, $friendIds) {
+            $query->where('user_id', $user->id)
+                ->orWhere(function ($q) use ($friendIds) {
+                    $q->whereIn('user_id', $friendIds)
+                        ->where('visibility', 'all');
+                })
+                ->orWhere(function ($q) use ($user, $friendIds) {
+                    $q->whereIn('user_id', $friendIds)
+                        ->where('visibility', 'tags')
+                        ->whereHas('tags.userTags', function ($q) use ($user) {
+                            $q->where('friend_id', $user->id)
+                                ->whereColumn('user_tags.user_id', 'posts.user_id');
+                        });
+                });
+        });
     }
 }
