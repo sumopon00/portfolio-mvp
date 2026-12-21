@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Tag;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 
 class TagController extends Controller
 {
@@ -28,9 +29,9 @@ class TagController extends Controller
         return redirect()->route('tags.index');
     }
 
-    public function destroy(string $id)
+    public function destroy(Tag $tag)
     {
-        $tag = Tag::find($id);
+        Gate::authorize('delete', $tag);
 
         $tag->delete();
 
