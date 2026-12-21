@@ -91,13 +91,10 @@ class PostController extends Controller
     /**
      * Show the form for editing the specified resource.
      */
-    public function edit(string $id)
+    public function edit(Post $post)
     {
-        $post = Post::find($id);
+        Gate::authorize('update', $post);
 
-        if ($post->user_id !== auth()->id()) {
-            return redirect()->route('posts.index');
-        }
         $tags = Tag::where('user_id', auth()->id())->get();
         $selectedTagIds = PostTag::where('post_id', $post->id)->pluck('tag_id')->toArray();
 
@@ -107,13 +104,9 @@ class PostController extends Controller
     /**
      * Update the specified resource in storage.
      */
-    public function update(Request $request, string $id)
+    public function update(Request $request, Post $post)
     {
-        $post = Post::find($id);
-
-        if ($post->user_id !== auth()->id()) {
-            return redirect()->route('posts.index');
-        }
+        Gate::authorize('update', $post);
 
         if ($request->hasFile('image')) {
             $imagePath = $request->file('image')->store('posts', 'public');
@@ -141,13 +134,9 @@ class PostController extends Controller
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(string $id)
+    public function destroy(Post $post)
     {
-        $post = Post::find($id);
-
-        if ($post->user_id !== auth()->id()) {
-            return redirect()->route('posts.index');
-        }
+        Gate::authorize('delete', $post);
 
         $post->delete();
 
