@@ -6,6 +6,7 @@ use App\Models\Friendship;
 use App\Models\Tag;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 
 class FriendshipController extends Controller
 {
@@ -53,18 +54,20 @@ class FriendshipController extends Controller
         return redirect()->route('friends.index');
     }
 
-    public function accept(string $id)
+    public function accept(Friendship $friendship)
     {
-        $friendship = Friendship::find($id);
+        Gate::authorize('respond', $friendship);
+
         $friendship->status = 'accepted';
         $friendship->save();
 
         return redirect()->route('friends.index');
     }
 
-    public function reject(string $id)
+    public function reject(Friendship $friendship)
     {
-        $friendship = Friendship::find($id);
+        Gate::authorize('respond', $friendship);
+
         $friendship->status = 'rejected';
         $friendship->save();
 
