@@ -46,6 +46,15 @@
                             </div>
                         @endforeach
                   </div>
+
+                  <div id="post-visibility-select" class="bg-white shadow-sm rounded-xl overflow-hidden mb-2 px-4 py-3" style="display:none;">
+                        <label class="text-sm font-semibold block mb-2">アルバム内の投稿の見え方</label>
+                        <select name="show_all_posts_to_members" class="text-sm border border-gray-200 rounded-lg px-3 py-2 w-full focus:ring-0 focus:outline-none focus:border-primary">
+                              <option value="0">投稿のタグ設定に従う</option>
+                              <option value="1">メンバー全員に表示する</option>
+                        </select>
+                        <p class="text-xs text-gray-500 mt-2">「メンバー全員に表示する」にすると、タグ限定の投稿もこのアルバムのメンバー全員に表示されます。</p>
+                  </div>
             </form>
       </main>
 
@@ -53,7 +62,9 @@
             function toggleFriendSelect() {
                   const visibility = document.getElementById('visibility').value;
                   const friendSelect = document.getElementById('friend-select');
+                  const postVisibilitySelect = document.getElementById('post-visibility-select');
                   friendSelect.style.display = visibility === '1' ? 'block' : 'none';
+                  postVisibilitySelect.style.display = visibility === '1' ? 'block' : 'none';
             }
       </script>
 
