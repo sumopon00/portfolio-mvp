@@ -116,3 +116,30 @@ test('投稿者のタグを自分で自分に付けてもタグ限定の投稿�
         ->get(route('posts.show', $post))
         ->assertForbidden();
 });
+
+test('投稿一覧には閲覧できる投稿だけが表示される', function () {
+    $viewer = User::factory()->create();
+    $friend = User::factory()->create();
+    $stranger = User::factory()->create();
+    Friendship::factory()->create([
+        'requester_id' => $viewer->id,
+        'receiver_id' => $friend->id,
+    ]);
+
+    Post::factory()->create(['user_id' => $viewer->id, 'caption' => '自分の投稿']);
+    Post::factory()->create(['user_id' => $friend->id, 'caption' => '友達の全員公開']);
+    Post::factory()->create([
+        'user_id' => $friend->id,
+        'visibility' => 'tags',
+        'caption' => '友達のタグ限定',
+    ]);
+    Post::factory()->create(['user_id' => $stranger->id, 'caption' => '他人の全員公開']);
+
+    $this->actingAs($viewer)
+        ->get(route('posts.index'))
+        ->assertOk()
+        ->assertSee('自分の投稿')
+        ->assertSee('友達の全員公開')
+        ->assertDontSee('友達のタグ限定')
+        ->assertDontSee('他人の全員公開');
+});
