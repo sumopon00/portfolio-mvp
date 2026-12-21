@@ -4,10 +4,11 @@ namespace App\Http\Controllers;
 
 use App\Models\Album;
 use App\Models\AlbumMember;
-use App\Models\AlbumPost;
 use App\Models\Friendship;
 use App\Models\Post;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 
 class AlbumController extends Controller
 {
@@ -37,19 +38,26 @@ class AlbumController extends Controller
 
     public function store(Request $request)
     {
-        $album = Album::create([
-            'user_id' => auth()->id(),
-            'name' => $request->name,
-            'is_shared' => $request->is_shared,
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'is_shared' => ['required', 'boolean'],
+            'show_all_posts_to_members' => ['nullable', 'boolean'],
+            'friend_id' => ['nullable', 'array'],
+            'friend_id.*' => [Rule::in(auth()->user()->friendIds()->all())],
         ]);
 
-        if ($request->is_shared && $request->friend_id) {
-            foreach ($request->friend_id as $friendId) {
-                AlbumMember::create([
-                    'album_id' => $album->id,
-                    'user_id' => $friendId,
-                ]);
-            }
+        $isShared = (bool) $validated['is_shared'];
+
+        $album = Album::create([
+            'user_id' => auth()->id(),
+            'name' => $validated['name'],
+            'is_shared' => $isShared,
+            // 「全部見せる」は共有アルバムでのみ意味があるので、個人アルバムでは常に false
+            'show_all_posts_to_members' => $isShared && $request->boolean('show_all_posts_to_members'),
+        ]);
+
+        if ($isShared && ! empty($validated['friend_id'])) {
+            $album->members()->attach($validated['friend_id']);
         }
 
         return redirect()->route('albums.index');
@@ -78,22 +86,24 @@ class AlbumController extends Controller
     //     return redirect()->route('albums.show', $id);
     // }
 
-    public function show(string $id)
+    public function show(Album $album)
     {
-        $album = Album::find($id);
-        $postIds = AlbumPost::where('album_id', $id)->pluck('post_id');
-        $posts = Post::whereIn('id', $postIds)->get();
+        Gate::authorize('view', $album);
+
+        // 閲覧ルール（visibleTo）を通した投稿だけを表示する。
+        // 「メンバーに全部見せる」設定のアルバムは、visibleTo の条件④で全件見える
+        $posts = Post::visibleTo(auth()->user())
+            ->whereHas('albums', function ($query) use ($album) {
+                $query->whereKey($album->id);
+            })
+            ->get();
 
         return view('albums.show', compact('album', 'posts'));
     }
 
-    public function destroy(string $id)
+    public function destroy(Album $album)
     {
-        $album = Album::find($id);
-
-        if ($album->user_id !== auth()->id()) {
-            return redirect()->route('albums.index');
-        }
+        Gate::authorize('delete', $album);
 
         $album->delete();
 

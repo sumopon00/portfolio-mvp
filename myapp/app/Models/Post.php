@@ -27,6 +27,11 @@ class Post extends Model
         return $this->belongsToMany(Tag::class, 'post_tags', 'post_id', 'tag_id');
     }
 
+    public function albums()
+    {
+        return $this->belongsToMany(Album::class, 'album_posts', 'post_id', 'album_id');
+    }
+
     /**
      * 指定したユーザーが閲覧できる投稿だけに絞り込む
      */
@@ -46,6 +51,17 @@ class Post extends Model
                         ->whereHas('tags.userTags', function ($q) use ($user) {
                             $q->where('friend_id', $user->id)
                                 ->whereColumn('user_tags.user_id', 'posts.user_id');
+                        });
+                })
+                // ④ 「メンバーに全部見せる」設定の共有アルバムに入っていて、自分がその持ち主かメンバー
+                ->orWhereHas('albums', function ($q) use ($user) {
+                    $q->where('is_shared', true)
+                        ->where('show_all_posts_to_members', true)
+                        ->where(function ($q) use ($user) {
+                            $q->where('albums.user_id', $user->id)
+                                ->orWhereHas('members', function ($q) use ($user) {
+                                    $q->where('users.id', $user->id);
+                                });
                         });
                 });
         });

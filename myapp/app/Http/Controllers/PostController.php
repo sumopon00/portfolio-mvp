@@ -8,8 +8,10 @@ use App\Models\AlbumPost;
 use App\Models\Post;
 use App\Models\PostTag;
 use App\Models\Tag;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 
 class PostController extends Controller
 {
@@ -30,11 +32,7 @@ class PostController extends Controller
      */
     public function create()
     {
-        $albums = Album::where('user_id', auth()->id())->get();
-        $friendAlbumIds = AlbumMember::where('user_id', auth()->id())
-            ->pluck('album_id');
-        $friendAlbums = Album::whereIn('id', $friendAlbumIds)->get();
-        $allAlbums = $albums->merge($friendAlbums);
+        $allAlbums = $this->postableAlbums();
 
         $tags = Tag::where('user_id', auth()->id())->get();
 
@@ -46,8 +44,13 @@ class PostController extends Controller
      */
     public function store(Request $request)
     {
-        $request->validate([
-            'image' => 'required|image|max:5120',
+        $validated = $request->validate([
+            'image' => ['required', 'image', 'max:5120'],
+            'caption' => ['nullable', 'string', 'max:1000'],
+            'visibility' => ['required', Rule::in(['all', 'tags'])],
+            'tag_id' => ['nullable', 'array'],
+            'tag_id.*' => [Rule::exists('tags', 'id')->where('user_id', auth()->id())],
+            'album_id' => ['nullable', Rule::in($this->postableAlbums()->pluck('id')->all())],
         ]);
 
         $imagePath = $request->file('image')->store('posts', 'public');
@@ -55,24 +58,24 @@ class PostController extends Controller
         $post = Post::create([
             'user_id' => auth()->id(),
             'image_path' => $imagePath,
-            'caption' => $request->caption,
-            'visibility' => $request->visibility,
+            'caption' => $validated['caption'] ?? null,
+            'visibility' => $validated['visibility'],
         ]);
 
-        if ($request->album_id) {
+        $albumId = $validated['album_id'] ?? null;
+
+        if ($albumId) {
             AlbumPost::create([
-                'album_id' => $request->album_id,
+                'album_id' => $albumId,
                 'post_id' => $post->id,
             ]);
         }
 
-        if ($request->tag_id) {
-            foreach ($request->tag_id as $tagId) {
-                PostTag::create([
-                    'post_id' => $post->id,
-                    'tag_id' => $tagId,
-                ]);
-            }
+        foreach ($validated['tag_id'] ?? [] as $tagId) {
+            PostTag::create([
+                'post_id' => $post->id,
+                'tag_id' => $tagId,
+            ]);
         }
 
         return redirect()->route('posts.index');
@@ -91,13 +94,10 @@ class PostController extends Controller
     /**
      * Show the form for editing the specified resource.
      */
-    public function edit(string $id)
+    public function edit(Post $post)
     {
-        $post = Post::find($id);
+        Gate::authorize('update', $post);
 
-        if ($post->user_id !== auth()->id()) {
-            return redirect()->route('posts.index');
-        }
         $tags = Tag::where('user_id', auth()->id())->get();
         $selectedTagIds = PostTag::where('post_id', $post->id)->pluck('tag_id')->toArray();
 
@@ -107,32 +107,34 @@ class PostController extends Controller
     /**
      * Update the specified resource in storage.
      */
-    public function update(Request $request, string $id)
+    public function update(Request $request, Post $post)
     {
-        $post = Post::find($id);
+        Gate::authorize('update', $post);
 
-        if ($post->user_id !== auth()->id()) {
-            return redirect()->route('posts.index');
-        }
+        $validated = $request->validate([
+            'image' => ['nullable', 'image', 'max:5120'],
+            'caption' => ['nullable', 'string', 'max:1000'],
+            'visibility' => ['required', Rule::in(['all', 'tags'])],
+            'tag_id' => ['nullable', 'array'],
+            'tag_id.*' => [Rule::exists('tags', 'id')->where('user_id', auth()->id())],
+        ]);
 
         if ($request->hasFile('image')) {
             $imagePath = $request->file('image')->store('posts', 'public');
             $post->image_path = $imagePath;
         }
 
-        $post->caption = $request->caption;
-        $post->visibility = $request->visibility;
+        $post->caption = $validated['caption'] ?? null;
+        $post->visibility = $validated['visibility'];
         $post->save();
 
         PostTag::where('post_id', $post->id)->delete();
 
-        if ($request->tag_id) {
-            foreach ($request->tag_id as $tagId) {
-                PostTag::create([
-                    'post_id' => $post->id,
-                    'tag_id' => $tagId,
-                ]);
-            }
+        foreach ($validated['tag_id'] ?? [] as $tagId) {
+            PostTag::create([
+                'post_id' => $post->id,
+                'tag_id' => $tagId,
+            ]);
         }
 
         return redirect()->route('posts.show', $post->id);
@@ -141,16 +143,25 @@ class PostController extends Controller
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(string $id)
+    public function destroy(Post $post)
     {
-        $post = Post::find($id);
-
-        if ($post->user_id !== auth()->id()) {
-            return redirect()->route('posts.index');
-        }
+        Gate::authorize('delete', $post);
 
         $post->delete();
 
         return redirect()->route('posts.index');
+    }
+
+    /**
+     * ログイン中のユーザーが投稿を入れて良いアルバム（自分のアルバム + メンバーになっているアルバム）
+     */
+    private function postableAlbums(): Collection
+    {
+        $albums = Album::where('user_id', auth()->id())->get();
+        $friendAlbumIds = AlbumMember::where('user_id', auth()->id())
+            ->pluck('album_id');
+        $friendAlbums = Album::whereIn('id', $friendAlbumIds)->get();
+
+        return $albums->merge($friendAlbums);
     }
 }
