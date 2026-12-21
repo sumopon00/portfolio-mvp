@@ -12,7 +12,7 @@ class FriendshipPolicy
      */
     public function delete(User $user, Friendship $friendship): bool
     {
-        return false;
+        return $friendship->requester_id === $user->id || $friendship->receiver_id === $user->id;
     }
 
     /**

@@ -88,9 +88,9 @@ class FriendshipController extends Controller
     //     return view('friends.search', compact('users'));
     // }
 
-    public function destroy(string $id)
+    public function destroy(Friendship $friendship)
     {
-        $friendship = Friendship::find($id);
+        Gate::authorize('delete', $friendship);
 
         $friendship->delete();
 
